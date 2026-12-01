@@ -1,0 +1,27 @@
+name: Import personal portfolio snapshot
+on:
+  push:
+    paths:
+      - '.github/workflows/import-personal.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy prepared personal website
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch personal-com-ready https://github.com/TaylorHTML/taylorhtml-portfolio.git "$RUNNER_TEMP/personal-source"
+          test "$(git -C "$RUNNER_TEMP/personal-source" rev-parse HEAD)" = "fdada3941cd8e0b46f517f47e53a1670b27a50cd"
+          rsync -a --exclude='.git' --exclude='.github' "$RUNNER_TEMP/personal-source/" ./
+          test "$(cat CNAME)" = "taylorhtml.com"
+          test -f index.html
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Import prepared personal website"
+            git push origin HEAD:main
+          fi
